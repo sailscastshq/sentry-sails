@@ -55,6 +55,8 @@ module.exports.sentry = {
 | `tracesSampleRate` | number | `1.0` | Sample rate for performance tracing (0.0 to 1.0) |
 | `profilesSampleRate` | number | `1.0` | Sample rate for profiling (0.0 to 1.0) |
 | `sendDefaultPii` | boolean | `true` | Capture request headers and IP |
+| `scrubSecrets` | boolean | `true` | Remove credentials from errors and transactions, see [Scrubbing Secrets](#scrubbing-secrets) |
+| `tokenPaths` | string[] | `[]` | Routes whose last segment is a token, like `['/magic-link/:token']` |
 
 ## Manual Error Capture
 
@@ -89,6 +91,25 @@ sails.sentry.addBreadcrumb({
 // Set tags
 sails.sentry.setTag('feature', 'checkout')
 ```
+
+## Scrubbing Secrets
+
+Sentry records the cookies, headers, body and URL of the request behind each error. Before an error or transaction is sent, this hook:
+
+- removes the request's cookies
+- replaces the values of headers, body fields, query parameters and other keys that are named like a credential (`password`, `accessToken`, `authorization`, `api_key`, `otp`…) with `[redacted]`
+- does the same for `?token=…` style parameters in any text, such as the URL, the `Referer` header and breadcrumbs
+- replaces request bodies it cannot parse, such as file uploads and bodies cut off by Sentry
+
+It goes by name, so it cannot recognize a secret in an error message or in a URL path. List the routes that have a token in their path:
+
+```javascript
+module.exports.sentry = {
+  tokenPaths: ['/magic-link/:token', '/reset-password/:token']
+}
+```
+
+Your own `beforeSend` and `beforeSendTransaction` run afterwards, on the scrubbed event. Set `scrubSecrets: false` to send everything as it is.
 
 ## Requirements
 

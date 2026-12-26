@@ -4,6 +4,7 @@
  * @description :: A Sails hook for Sentry error tracking and performance monitoring.
  * @docs        :: https://docs.sailscasts.com/sentry-sails
  */
+const scrubBeforeSend = require('./lib/scrub')
 const Sentry = require('@sentry/node')
 
 module.exports = function defineSentryHook(sails) {
@@ -14,7 +15,9 @@ module.exports = function defineSentryHook(sails) {
         profilesSampleRate: 1.0,
         environment: process.env.NODE_ENV || 'development',
         release: process.env.SENTRY_RELEASE,
-        sendDefaultPii: true
+        sendDefaultPii: true,
+        scrubSecrets: true,
+        tokenPaths: []
       }
     },
 
@@ -39,7 +42,8 @@ module.exports = function defineSentryHook(sails) {
         tracesSampleRate: config.tracesSampleRate,
         profilesSampleRate: config.profilesSampleRate,
         sendDefaultPii: config.sendDefaultPii,
-        ...config
+        ...config,
+        ...(config.scrubSecrets && scrubBeforeSend(config))
       })
 
       sails.sentry = Sentry
