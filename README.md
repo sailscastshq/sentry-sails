@@ -52,9 +52,19 @@ module.exports.sentry = {
 |--------|------|---------|-------------|
 | `dsn` | string | `process.env.SENTRY_DSN` | Your Sentry Data Source Name |
 | `environment` | string | `process.env.NODE_ENV` | Environment name (e.g., 'production') |
+| `captureLogErrors` | boolean | `false` | Also report every `sails.log.error()` call |
 | `tracesSampleRate` | number | `1.0` | Sample rate for performance tracing (0.0 to 1.0) |
 | `profilesSampleRate` | number | `1.0` | Sample rate for profiling (0.0 to 1.0) |
 | `sendDefaultPii` | boolean | `true` | Capture request headers and IP |
+
+## What Gets Reported
+
+- Every value passed to `res.serverError()`. That covers actions that throw, routes that call `next(err)`, and your own `res.serverError(err)` calls, over HTTP and sockets, with or without a custom `api/responses/serverError.js`.
+- Errors from HTTP middleware that runs before the router.
+
+`res.serverError()` without an argument is not reported, since there is no error to send. If your code logs an error and then responds without it, set `captureLogErrors: true` to report `sails.log.error()` calls too: `Error` arguments are sent as exceptions, anything else as a message.
+
+An `Error` object is only sent once, even if you also pass it to `sails.sentry.captureException()`.
 
 ## Manual Error Capture
 

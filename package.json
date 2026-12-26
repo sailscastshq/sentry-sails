@@ -3,7 +3,9 @@
   "version": "1.0.1",
   "description": "Sails hook for Sentry error tracking and performance monitoring",
   "main": "index.js",
-  "scripts": {},
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
   "keywords": [
     "sails",
     "sentry",

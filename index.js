@@ -5,11 +5,13 @@
  * @docs        :: https://docs.sailscasts.com/sentry-sails
  */
 const Sentry = require('@sentry/node')
+const { captureServerError, captureLog } = require('./lib/capture')
 
 module.exports = function defineSentryHook(sails) {
   return {
     defaults: {
       sentry: {
+        captureLogErrors: false,
         tracesSampleRate: 1.0,
         profilesSampleRate: 1.0,
         environment: process.env.NODE_ENV || 'development',
@@ -58,6 +60,40 @@ module.exports = function defineSentryHook(sails) {
         Sentry.setupExpressErrorHandler(sails.hooks.http.app)
         sails.log.verbose('sentry-sails: Express error handler attached')
       })
+
+      // True while a response whose error was already reported is being sent
+      let responding = false
+
+      // Sails answers route and action errors itself, through
+      // `res.serverError()`, so they never reach the Express error handler.
+      // Every `res.serverError` is bound from `sails.middleware.responses`,
+      // which exists once all hooks have loaded.
+      sails.after('middleware:registered', () => {
+        const responses = sails.middleware.responses
+        const serverError = responses && responses.serverError
+        if (typeof serverError !== 'function') return
+
+        responses.serverError = function (data) {
+          if (data === undefined) return serverError.apply(this, arguments)
+
+          captureServerError(sails, data, this && this.req)
+          responding = true
+          try {
+            return serverError.apply(this, arguments)
+          } finally {
+            responding = false
+          }
+        }
+      })
+
+      if (sails.config.sentry.captureLogErrors) {
+        const logError = sails.log.error
+        sails.log.error = function (...args) {
+          // The response logs the error that was just reported
+          if (!responding) captureLog(sails, args)
+          return logError.apply(this, args)
+        }
+      }
 
       return done()
     }
